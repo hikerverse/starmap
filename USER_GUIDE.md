@@ -881,7 +881,14 @@ the map camera and rotation centre for your return.
   planetary data panel above the explorer.
 - In Sol, **Show Voyager distances** fits both spacecraft and the planets. The body list
   also includes Ceres, Pallas, Vesta, Eros, Halley, Encke and 67P; select or centre on one
-  to inspect it. Their coloured diamond markers are symbolic, even at true scale.
+  to inspect it. Centre on Voyager 1 or 2, Ceres, Vesta or Eros to see NASA's locally served
+  3D models: [Voyager](https://science.nasa.gov/resource/voyager-3d-model/),
+  [Ceres](https://science.nasa.gov/resource/ceres-3d-model/),
+  [Vesta](https://science.nasa.gov/resource/vesta-3d-model/) and
+  [Eros](https://science.nasa.gov/resource/eros-3d-model/). Zoom and rotate to inspect them.
+  Model sizes and orientations are illustrative, not physical scale or current orientations.
+  Other named objects use symbolic coloured diamond markers, even at true scale.
+  If a model cannot load, its marker remains visible and the status reports the failure.
 - **Body sizes** defaults to enlarged bodies for visibility; **True physical scale** uses
   the stored physical radii. Orbital distances are unchanged in either mode. Enlargement is
   limited near neighbouring orbits, so not every body is conspicuous at whole-system scale.

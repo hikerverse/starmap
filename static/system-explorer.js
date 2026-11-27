@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { AU_KM, systemBodies, displayRadius, orbitPoint, asteroidBeltPositions } from './system-model.js';
 
 const TYPE_NAMES = {
@@ -12,6 +13,37 @@ const SOL_TEXTURES = {
   Mars: '2k_mars.jpg', Jupiter: '2k_jupiter.jpg', Saturn: '2k_saturn.jpg',
   Uranus: '2k_uranus.jpg', Neptune: '2k_neptune.jpg',
 };
+
+const OBJECT_MODELS = {
+  'Voyager 1': { kind: 'spacecraft', file: 'voyager.glb', label: 'Voyager' },
+  'Voyager 2': { kind: 'spacecraft', file: 'voyager.glb', label: 'Voyager' },
+  Ceres: { kind: 'dwarf planet', file: 'ceres.glb', label: 'Ceres' },
+  Vesta: { kind: 'asteroid', file: 'vesta.glb', label: 'Vesta' },
+  Eros: { kind: 'asteroid', file: 'eros.glb', label: 'Eros' },
+};
+
+function objectModel(body) {
+  if (body.kind !== 'object' || !Object.hasOwn(OBJECT_MODELS, body.data.name)) return null;
+  const model = OBJECT_MODELS[body.data.name];
+  return model.kind === body.type ? model : null;
+}
+
+function disposeModel(model) {
+  const geometries = new Set(), materials = new Set(), textures = new Set();
+  model.traverse(object => {
+    if (object.geometry) geometries.add(object.geometry);
+    for (const material of Array.isArray(object.material) ? object.material : object.material ? [object.material] : []) {
+      materials.add(material);
+      for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
+    }
+  });
+  for (const geometry of geometries) geometry.dispose();
+  for (const material of materials) material.dispose();
+  for (const texture of textures) {
+    if (texture.source.data?.close) texture.source.data.close();
+    texture.dispose();
+  }
+}
 
 function appearance(body, system) {
   if (body.kind === 'star') {
@@ -94,6 +126,8 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
   const fitVoyagers = root.querySelector('#fit-voyagers');
   let renderer, camera, controls, scene, bodies = [], meshes = [], labels = [], system;
   let textures = [], sceneVersion = 0;
+  const models = new Map(), modelLoads = new Set();
+  let reportModelError = () => {};
   let selected = 0, focused = -1, frame = null, active = false, pointerDown;
   const raycaster = new THREE.Raycaster();
   const sphere = new THREE.SphereGeometry(1, 40, 24);
@@ -102,6 +136,12 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
 
   function clearScene() {
     sceneVersion++;
+    for (const model of models.values()) {
+      scene.remove(model);
+      disposeModel(model);
+    }
+    models.clear();
+    modelLoads.clear();
     if (scene) scene.traverse(object => {
       if (object.geometry && object.geometry !== sphere && object.geometry !== symbol) object.geometry.dispose();
       if (object.material) object.material.dispose();
@@ -111,6 +151,41 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
     scene = null;
     meshes = []; labels = []; bodies = [];
     list.replaceChildren(); labelHost.replaceChildren();
+  }
+
+  function loadObjectModel(info) {
+    if (modelLoads.has(info.file)) return;
+    modelLoads.add(info.file);
+    const version = sceneVersion;
+    const url = new URL(`./models/${info.file}`, import.meta.url).href;
+    const fail = error => {
+      if (version !== sceneVersion) return;
+      console.error(`Could not load ${info.label} model: ${url}`, error);
+      reportModelError(info.label);
+    };
+    new GLTFLoader().load(url, gltf => {
+      if (version !== sceneVersion) {
+        disposeModel(gltf.scene);
+        return;
+      }
+      const bounds = new THREE.Box3().setFromObject(gltf.scene);
+      const size = bounds.getSize(new THREE.Vector3());
+      const extent = Math.max(size.x, size.y, size.z);
+      if (!Number.isFinite(extent) || extent <= 0) {
+        disposeModel(gltf.scene);
+        fail(new Error(`Invalid ${info.label} model dimensions`));
+        return;
+      }
+      gltf.scene.position.sub(bounds.getCenter(new THREE.Vector3()));
+      const normalized = new THREE.Group();
+      normalized.add(gltf.scene);
+      normalized.scale.setScalar(1 / extent);
+      const model = new THREE.Group();
+      model.add(normalized);
+      model.visible = false;
+      models.set(info.file, model);
+      scene.add(model);
+    }, undefined, fail);
   }
 
   function resize() {
@@ -128,7 +203,8 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
       const distance = Math.hypot(...body.position);
       const source = body.type === 'spacecraft' ? 'Approximate Voyager trajectory' : 'JPL Horizons trajectory';
       details.textContent = `${body.name} - ${body.type}. ${distance.toFixed(2)} AU from the Sun. `
-        + `${source} at ${system.solarExtras.timestamp}. Marker is not to scale.`;
+        + `${source} at ${system.solarExtras.timestamp}. `
+        + (objectModel(body) ? 'NASA model size and orientation are illustrative.' : 'Marker is not to scale.');
       for (const [i, button] of [...list.children].entries()) button.setAttribute('aria-pressed', String(i === index));
       return;
     }
@@ -159,6 +235,8 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
       : Math.max(extent * 3, body.radius * 8);
     controls.target.fromArray(body.position);
     camera.position.copy(controls.target).addScaledVector(cameraDirection, distance);
+    const model = objectModel(body);
+    if (model) loadObjectModel(model);
     controls.minDistance = body.kind === 'object' ? 0.0001 : body.radius * 1.15;
     camera.near = body.kind === 'object' ? 0.000001
       : Math.max(1e-12, Math.min(body.radius * 0.01, distance * 0.001));
@@ -192,6 +270,12 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
       -(event.clientY - rect.top) / rect.height * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObjects(meshes, false)[0];
+    const info = focused >= 0 ? objectModel(bodies[focused]) : null;
+    const model = info ? models.get(info.file) : null;
+    if (model?.visible) {
+      const modelHit = raycaster.intersectObject(model, true)[0];
+      if (modelHit && (!hit || modelHit.distance < hit.distance)) return focused;
+    }
     if (hit) return meshes.indexOf(hit.object);
     return -1;
   }
@@ -202,8 +286,17 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
     controls.update();
     camera.updateMatrixWorld();
     const height = canvasHost.clientHeight;
+    const focusedBody = focused >= 0 ? bodies[focused] : null;
+    const info = focusedBody ? objectModel(focusedBody) : null;
+    const focusedModel = info ? models.get(info.file) : null;
+    for (const model of models.values()) model.visible = model === focusedModel;
+    if (focusedModel) {
+      focusedModel.position.fromArray(focusedBody.position);
+      focusedModel.scale.setScalar(Math.max(0.03, Math.hypot(...focusedBody.position) * 0.004) * 0.5);
+    }
     for (const [index, body] of bodies.entries()) {
       const mesh = meshes[index];
+      mesh.visible = !(focusedModel && index === focused);
       const radius = displayRadius(body, bodies, camera.position.distanceTo(mesh.position),
         camera.fov, height, scale.value === 'true');
       mesh.scale.setScalar(radius);
@@ -341,6 +434,14 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
       const version = sceneVersion;
       const loader = new THREE.TextureLoader();
       const failedTextures = [];
+      const failedModels = [];
+      const updateStatus = () => {
+        status.textContent = statusText
+          + (failedTextures.length ? ` Could not load textures: ${failedTextures.join(', ')}; `
+            + 'using representative surfaces instead.' : '')
+          + (failedModels.length ? ` Could not load models: ${failedModels.join(', ')}; using markers instead.` : '');
+      };
+      reportModelError = name => { failedModels.push(name); updateStatus(); };
       const loadTexture = (filename, apply) => {
         const url = new URL(`./textures/solar-system/${filename}`, import.meta.url).href;
         const texture = loader.load(url, loaded => {
@@ -349,8 +450,7 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
           if (version !== sceneVersion) return;
           console.error(`Could not load Solar System texture: ${url}`);
           failedTextures.push(filename);
-          status.textContent = `${statusText} Could not load textures: ${failedTextures.join(', ')}; `
-            + 'using representative surfaces instead.';
+          updateStatus();
         });
         texture.colorSpace = THREE.SRGBColorSpace;
         textures.push(texture);
@@ -375,6 +475,10 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
               ? ` No trajectory coverage for: ${system.solarExtras.unavailable.join(', ')}.` : '')
             : system.solarExtrasError ? `Named object ephemerides unavailable: ${system.solarExtrasError}.` : '') : '');
       if (system.name === 'Sol') {
+        scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+        const light = new THREE.DirectionalLight(0xffffff, 2);
+        light.position.set(1, 2, 3);
+        scene.add(light);
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.BufferAttribute(asteroidBeltPositions(), 3));
         scene.add(new THREE.Points(geometry, new THREE.PointsMaterial({
@@ -438,7 +542,7 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
         labelHost.append(label);
         labels.push(label);
       }
-      status.textContent = statusText;
+      updateStatus();
       for (const id of ['focus-system-body', 'fit-system', 'system-information', 'system-scale']) {
         root.querySelector(`#${id}`).disabled = false;
       }
