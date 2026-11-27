@@ -419,8 +419,9 @@
         <option value="enlarged">Enlarged for visibility</option>
         <option value="true">True physical scale</option>
       </select>
-      <small>Orbits keep dataset distances. Labels remain selectable at true scale.</small>
+      <small>Changing body sizes does not change orbital distances. Labels remain selectable at true scale.</small>
       <button id="fit-system" type="button">Show whole system</button>
+      <button id="fit-voyagers" type="button" hidden>Show Voyager distances</button>
       <button id="focus-system-body" type="button">Centre on selected body</button>
       <button id="system-information" type="button">System information</button>
       <div id="system-body-list" aria-label="Star, planets and moons"></div>
@@ -612,7 +613,9 @@
           <p><b>Explore system</b> opens a 3D view of its star, planets and individually modelled moons.
             Click to select, double-click to centre, or use <b>Centre on selected body</b>.
             Bodies are enlarged by default; choose <b>True physical scale</b> for their stored radii.
-            Orbits use dataset distances but illustrative phases, not a live ephemeris.
+            Sol uses local JPL ephemeris snapshots for planets and named objects; moon positions and the asteroid belt are illustrative.
+            Named-object markers are not to scale. <b>Show Voyager distances</b> includes both spacecraft in the view.
+            Other systems use dataset distances with illustrative orbital phases.
             <b>Return to star map</b> restores the map view.</p>
         </section>
 

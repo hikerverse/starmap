@@ -62,9 +62,11 @@ export function validateSharedView(value) {
       || typeof sys.body !== 'string' || !name(sys.body) || !name(sys.focus)
       || !['enlarged', 'true'].includes(sys.scale) || !vector(sys.position) || !vector(sys.target)
       || Math.hypot(...sys.position.map((v, i) => v - sys.target[i])) <= 1e-12
+      || (sys.focusPosition !== undefined && (sys.focus === null || !vector(sys.focusPosition)))
       || typeof sys.dataset !== 'string' || !sys.dataset.length || sys.dataset.length > 300) invalid();
     result.system = { name: sys.name, body: sys.body, focus: sys.focus, scale: sys.scale,
       position: [...sys.position], target: [...sys.target], dataset: sys.dataset };
+    if (sys.focusPosition !== undefined) result.system.focusPosition = [...sys.focusPosition];
   }
   if (result.observer && result.system) invalid();
   return result;

@@ -21,6 +21,12 @@ $env:PORT=5057; .\.venv\Scripts\python app.py   # use another port if 5001 is bu
 
 Three.js 0.160.0 and OrbitControls are served locally from `static/vendor/three`;
 the included license is in that directory. The browser does not fetch Three.js from a CDN.
+Sol's current positions use SpiceyPy and the locally bundled NASA/JPL `data/spice/de440s.bsp`
+and `naif0012.tls` kernels. DE440s covers approximately 1850–2150; orbit sampling also needs
+coverage on both sides of the snapshot date. Update the leap-second kernel when NAIF publishes
+a newer one. See the [user guide](USER_GUIDE.md#exploring-a-system-in-3d) for precision limits.
+Additional `data/spice` files hold Voyager trajectory subsets and Horizons small-body ephemerides;
+the latter cover 1 January 2020 to 1 January 2050 (TDB) and must be regenerated from JPL Horizons to extend coverage.
 
 ## Select the active database
 

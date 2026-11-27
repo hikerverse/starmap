@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { AU_KM, systemBodies, displayRadius, orbitPoint } from './system-model.js';
+import { AU_KM, systemBodies, displayRadius, orbitPoint, asteroidBeltPositions } from './system-model.js';
 
 const TYPE_NAMES = {
   terrestrial: 'Terrestrial', super_earth: 'Super-Earth', sub_neptune: 'Sub-Neptune',
@@ -91,17 +91,19 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
   const details = root.querySelector('#system-body-details');
   const viewDistance = root.querySelector('#system-view-distance');
   const scale = root.querySelector('#system-scale');
+  const fitVoyagers = root.querySelector('#fit-voyagers');
   let renderer, camera, controls, scene, bodies = [], meshes = [], labels = [], system;
   let textures = [], sceneVersion = 0;
   let selected = 0, focused = -1, frame = null, active = false, pointerDown;
   const raycaster = new THREE.Raycaster();
   const sphere = new THREE.SphereGeometry(1, 40, 24);
+  const symbol = new THREE.OctahedronGeometry(1);
   const cameraDirection = new THREE.Vector3(1, 0.85, 1).normalize();
 
   function clearScene() {
     sceneVersion++;
     if (scene) scene.traverse(object => {
-      if (object.geometry && object.geometry !== sphere) object.geometry.dispose();
+      if (object.geometry && object.geometry !== sphere && object.geometry !== symbol) object.geometry.dispose();
       if (object.material) object.material.dispose();
     });
     for (const texture of textures) texture.dispose();
@@ -122,11 +124,20 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
   function select(index) {
     selected = index;
     const body = bodies[index];
+    if (body.kind === 'object') {
+      const distance = Math.hypot(...body.position);
+      const source = body.type === 'spacecraft' ? 'Approximate Voyager trajectory' : 'JPL Horizons trajectory';
+      details.textContent = `${body.name} - ${body.type}. ${distance.toFixed(2)} AU from the Sun. `
+        + `${source} at ${system.solarExtras.timestamp}. Marker is not to scale.`;
+      for (const [i, button] of [...list.children].entries()) button.setAttribute('aria-pressed', String(i === index));
+      return;
+    }
     const type = body.kind === 'star' ? body.type : TYPE_NAMES[body.type] ?? body.type;
     const provenance = body.kind === 'star' ? system.star.source
-      : body.kind === 'moon' ? system.name === 'Sol' ? 'Solar System observation'
+      : body.kind === 'moon' ? system.name === 'Sol' ? 'Solar System observation; illustrative position'
       : bodies[body.parent].data.moons_simulated
         || !system.confirmed ? 'Simulated moon' : 'Dataset moon'
+      : body.ephemeris ? `JPL DE440s ${body.ephemeris.reference} position`
       : system.flags & 64 ? 'Manually edited dataset'
       : system.confirmed ? 'Observed planet' : 'Simulated planet';
     const radius = body.radius * AU_KM;
@@ -144,18 +155,21 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
     const children = bodies.filter(b => b.parent === index);
     const extent = body.kind === 'planet' && children.length
       ? Math.max(...children.map(b => b.orbit + b.radius)) : body.radius * 3;
-    const distance = Math.max(extent * 3, body.radius * 8);
+    const distance = body.kind === 'object' ? Math.max(0.03, Math.hypot(...body.position) * 0.004)
+      : Math.max(extent * 3, body.radius * 8);
     controls.target.fromArray(body.position);
     camera.position.copy(controls.target).addScaledVector(cameraDirection, distance);
-    controls.minDistance = body.radius * 1.15;
-    camera.near = Math.max(1e-12, Math.min(body.radius * 0.01, distance * 0.001));
+    controls.minDistance = body.kind === 'object' ? 0.0001 : body.radius * 1.15;
+    camera.near = body.kind === 'object' ? 0.000001
+      : Math.max(1e-12, Math.min(body.radius * 0.01, distance * 0.001));
     camera.updateProjectionMatrix();
     controls.update();
   }
 
-  function fit() {
+  function fit(extraExtent = 0) {
     focused = -1;
-    const extent = Math.max(bodies[0].radius * 10, ...bodies.map(b => {
+    const physicalBodies = bodies.filter(b => b.kind !== 'object');
+    const extent = Math.max(extraExtent, bodies[0].radius * 10, ...physicalBodies.map(b => {
       const parentOrbit = b.kind === 'moon'
         ? bodies[b.parent].orbit * (1 + bodies[b.parent].eccentricity) : 0;
       return parentOrbit + b.orbit * (1 + b.eccentricity) + b.radius;
@@ -164,10 +178,10 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
     const distance = extent / Math.sin(halfField) * 1.15;
     controls.target.set(0, 0, 0);
     camera.position.copy(cameraDirection).multiplyScalar(distance);
-    controls.minDistance = Math.min(...bodies.map(b => b.radius)) * 1.15;
+    controls.minDistance = Math.min(...physicalBodies.map(b => b.radius)) * 1.15;
     controls.maxDistance = Math.max(distance * 10, 1);
     camera.far = controls.maxDistance * 2;
-    camera.near = Math.max(1e-12, Math.min(...bodies.map(b => b.radius)) * 0.01);
+    camera.near = Math.max(1e-12, Math.min(...physicalBodies.map(b => b.radius)) * 0.01);
     camera.updateProjectionMatrix();
     controls.update();
   }
@@ -250,6 +264,10 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
   root.querySelector('#close-system-explorer').addEventListener('click', close);
   root.querySelector('#focus-system-body').addEventListener('click', () => { if (system) focus(selected); });
   root.querySelector('#fit-system').addEventListener('click', () => { if (system) fit(); });
+  fitVoyagers.addEventListener('click', () => {
+    if (system) fit(Math.max(...bodies.filter(b => b.kind === 'object' && b.type === 'spacecraft')
+      .map(b => Math.hypot(...b.position))));
+  });
   root.querySelector('#system-information').addEventListener('click', () => { if (system) onInformation(); });
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); return; }
@@ -269,6 +287,7 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
       if (!system) throw new Error('Wait for the system to finish loading before sharing');
       return { name: system.name, body: bodies[selected].name,
         focus: focused >= 0 ? bodies[focused].name : null,
+        ...(focused >= 0 ? { focusPosition: [...bodies[focused].position] } : {}),
         scale: scale.value, position: camera.position.toArray(), target: controls.target.toArray() };
     },
     restore(state) {
@@ -283,6 +302,12 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
       scale.value = state.scale;
       camera.position.fromArray(state.position);
       controls.target.fromArray(state.target);
+      if (focusIndex >= 0 && state.focusPosition) {
+        const offset = new THREE.Vector3().fromArray(bodies[focusIndex].position)
+          .sub(new THREE.Vector3().fromArray(state.focusPosition));
+        camera.position.add(offset);
+        controls.target.add(offset);
+      }
       controls.maxDistance = Math.max(controls.maxDistance, camera.position.distanceTo(controls.target) * 2);
       camera.far = Math.max(camera.far, controls.maxDistance * 2);
       camera.updateProjectionMatrix();
@@ -293,6 +318,7 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
       cancelAnimationFrame(frame);
       clearScene();
       system = null;
+      fitVoyagers.hidden = true;
       active = true;
       root.hidden = false;
       root.querySelector('#system-explorer-title').textContent = `Explore ${name}`;
@@ -329,14 +355,39 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
         texture.colorSpace = THREE.SRGBColorSpace;
         textures.push(texture);
       };
+      const positions = system.ephemeris
+        ? `Sol positions at ${system.ephemeris.timestamp}: JPL DE440s planet centres for Mercury, Venus and Earth; `
+          + 'Mars through Neptune use system barycentres. Planet orbits are sampled ephemeris paths. '
+          + (bodies.some(body => body.kind === 'planet' && !body.ephemeris)
+            ? 'Other or manually edited planets use illustrative positions and orbits. ' : '')
+        : system.ephemerisError ? `Solar ephemeris unavailable: ${system.ephemerisError}. `
+          + 'Using illustrative positions and common-plane orbits. '
+          : 'Static illustrative orbital phases and common orbital plane, not an ephemeris. ';
       const statusText = `${system.flags & 64 ? 'Manually edited dataset' : system.confirmed
         ? system.name === 'Sol' ? 'Observed Solar System' : 'Confirmed planets' : `Simulated system (seed ${system.seed})`}. `
-        + 'Static illustrative orbital phases and common orbital plane, not an ephemeris. '
+        + positions
         + (system.name === 'Sol' ? 'Planet maps: Solar System Scope (CC BY 4.0). '
           : 'Surface patterns are representative, not measured images. ')
-        + 'Moon surfaces are representative; exoplanet moons are simulated.';
+        + 'Moon positions and surfaces are illustrative; exoplanet moons are simulated. '
+        + (system.name === 'Sol' ? 'The asteroid belt is illustrative. '
+          + (system.solarExtras ? `Named object positions at ${system.solarExtras.timestamp}; markers are not to scale.`
+            + (system.solarExtras.unavailable.length
+              ? ` No trajectory coverage for: ${system.solarExtras.unavailable.join(', ')}.` : '')
+            : system.solarExtrasError ? `Named object ephemerides unavailable: ${system.solarExtrasError}.` : '') : '');
+      if (system.name === 'Sol') {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(asteroidBeltPositions(), 3));
+        scene.add(new THREE.Points(geometry, new THREE.PointsMaterial({
+          color: '#b3a58f', size: 2, sizeAttenuation: false, transparent: true, opacity: 0.55, depthWrite: false,
+        })));
+      }
+      fitVoyagers.hidden = !bodies.some(body => body.kind === 'object' && body.type === 'spacecraft');
       for (const [index, body] of bodies.entries()) {
-        const mesh = new THREE.Mesh(sphere, material(body, system));
+        const mesh = body.kind === 'object'
+          ? new THREE.Mesh(symbol, new THREE.MeshBasicMaterial({
+            color: body.type === 'spacecraft' ? '#ffd477' : body.type === 'comet' ? '#80def0' : '#cdb99c',
+          }))
+          : new THREE.Mesh(sphere, material(body, system));
         if (system.name === 'Sol' && body.kind === 'planet' && Object.hasOwn(SOL_TEXTURES, body.name)) {
           loadTexture(SOL_TEXTURES[body.name], texture => {
             mesh.material.uniforms.map.value = texture;
@@ -348,8 +399,10 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
         meshes.push(mesh);
         scene.add(mesh);
         if (body.orbit) {
-          const points = Array.from({ length: 193 }, (_, k) =>
-            new THREE.Vector3(...orbitPoint(body.orbit, body.eccentricity, k / 192 * Math.PI * 2)));
+          const points = body.ephemeris
+            ? body.ephemeris.orbit.map(point => new THREE.Vector3(...point))
+            : Array.from({ length: 193 }, (_, k) =>
+              new THREE.Vector3(...orbitPoint(body.orbit, body.eccentricity, k / 192 * Math.PI * 2)));
           const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),
             new THREE.LineBasicMaterial({ color: body.kind === 'moon' ? '#56637d' : '#2b3e65' }));
           line.position.fromArray(bodies[body.parent].position);

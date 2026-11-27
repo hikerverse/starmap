@@ -6,12 +6,15 @@ import os
 import re
 import sqlite3
 import threading
+from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 
 from flask import Flask, Response, abort, render_template, request
+from spiceypy.utils.exceptions import SpiceyError
 
 import datasets
+from solar_ephemeris import solar_ephemeris, solar_extra_positions
 from stellar_motion import motion_payload
 from query_api import create_query_blueprint
 
@@ -312,6 +315,30 @@ def api_systems_summary():
 @app.route("/api/system/<path:name>")
 def api_system(name: str):
     return dataset_response("system", name)
+
+
+@app.route("/api/solar-ephemeris")
+def api_solar_ephemeris():
+    try:
+        data = solar_ephemeris(datetime.now(timezone.utc))
+    except (OSError, SpiceyError) as exc:
+        app.logger.exception("Solar ephemeris unavailable")
+        return Response(json.dumps({"error": f"Solar ephemeris unavailable: {exc}"}),
+                        status=503, mimetype="application/json")
+    return Response(json.dumps(data, separators=(",", ":")), mimetype="application/json",
+                    headers={"Cache-Control": "no-store"})
+
+
+@app.route("/api/solar-extras")
+def api_solar_extras():
+    try:
+        data = solar_extra_positions(datetime.now(timezone.utc))
+    except (OSError, SpiceyError) as exc:
+        app.logger.exception("Solar object ephemerides unavailable")
+        return Response(json.dumps({"error": f"Solar object ephemerides unavailable: {exc}"}),
+                        status=503, mimetype="application/json")
+    return Response(json.dumps(data, separators=(",", ":")), mimetype="application/json",
+                    headers={"Cache-Control": "no-store"})
 
 @app.route("/api/star-properties/<path:name>")
 def api_star_properties(name: str):

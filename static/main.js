@@ -3385,6 +3385,22 @@ async function exploreSystem(index, sharedSystem = null) {
     const system = await datasetJson(`/api/system/${encodeURIComponent(records[index].name)}`);
     if (request !== explorerRequest) return;
     if (system.dataset_id !== activeDataset.id) throw new Error('System does not match the active dataset');
+    if (system.name === 'Sol') {
+      try {
+        system.ephemeris = await datasetJson('/api/solar-ephemeris');
+      } catch (err) {
+        console.error('Solar ephemeris unavailable:', err);
+        system.ephemerisError = err.message;
+      }
+      if (request !== explorerRequest) return;
+      try {
+        system.solarExtras = await datasetJson('/api/solar-extras');
+      } catch (err) {
+        console.error('Solar object ephemerides unavailable:', err);
+        system.solarExtrasError = err.message;
+      }
+      if (request !== explorerRequest) return;
+    }
     systemExplorer.show(system);
     if (sharedSystem) systemExplorer.restore(sharedSystem);
   } catch (err) {

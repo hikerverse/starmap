@@ -60,6 +60,8 @@ the browser can rotate them into galactic coordinates without changing the under
 | [Gaia DR3](https://www.cosmos.esa.int/web/gaia/dr3) | [HYG enrichment](#enriching-the-star-database-with-gaia-dr3), [additional stars](#adding-gaia-dr3-stars), [estimated spectral classes](#estimating-gaia-spectral-classes) | Identifier/position cross-matching, quality and brightness cuts, inverse-parallax distances, epoch propagation to J2000 and temperature-based classification. This is a selected sample, not all Gaia stars. |
 | SIMBAD / ATNF and published compact-object measurements | [Neutron stars](#neutron-star-database) and [black holes](#black-hole-database) | Curated positions, distances and available masses; uncertainties and disputed cases are documented below. |
 | Curated nebulae; González-Santamaría et al. (2021); Zucker et al. (2020); Konietzka et al. (2024) | [Nebula overlays](#nebulae) | Literature/Gaia distances, angular sizes, planetary morphology, molecular-cloud sightlines and the published Radcliffe Wave best-fit centerline; glows are procedural, not observed images or reconstructed gas volumes. |
+| [NASA/JPL SPICE, DE440s](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/) | Sol planet positions and orbit paths | Sun-relative geometric positions at the time the explorer opens; Mars through Neptune use system barycentres. |
+| [NASA/JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) and [NAIF Voyager kernels](https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/spk/) | Named Solar System objects | Local small-body trajectories from 2020 to the start of 2050 (TDB); approximate Voyager 1 and 2 trajectory subsets to the start of 2100 (TDB). |
 | [Solar System Scope / INOVE](https://www.solarsystemscope.com/textures/) | Solar System planet and Saturn ring textures | Unmodified 2K maps, based on NASA imagery with adjusted colours and some fictional terrain. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). |
 | [Reid et al. (2019)](https://arxiv.org/html/1910.03357v1#A2.T2) | Milky Way spiral-arm backdrop | Parallax-based arm fits anchor illustrative broadened/extended arms. Decorative stars, gas, dust and the home-galaxy symbol do not add observed catalogue objects. |
 | Curated NED/SIMBAD/literature galaxies | [Extragalactic objects](#extragalactic-objects): 52 galaxies, groups and clusters | Per-object published distances take precedence when matching additional survey detections. |
@@ -877,6 +879,9 @@ the map camera and rotation centre for your return.
   Centre on a moon or the host star for a closer view; zoom further to inspect the surface.
 - **Show whole system** fits the full system. **System information** opens the existing
   planetary data panel above the explorer.
+- In Sol, **Show Voyager distances** fits both spacecraft and the planets. The body list
+  also includes Ceres, Pallas, Vesta, Eros, Halley, Encke and 67P; select or centre on one
+  to inspect it. Their coloured diamond markers are symbolic, even at true scale.
 - **Body sizes** defaults to enlarged bodies for visibility; **True physical scale** uses
   the stored physical radii. Orbital distances are unchanged in either mode. Enlargement is
   limited near neighbouring orbits, so not every body is conspicuous at whole-system scale.
@@ -897,10 +902,32 @@ Moon surfaces are representative rock/ice; outside the Solar System the ice-like
 is inferred from the host planet's position relative to the model snow line, not observed
 moon composition.
 
-Positions use stored planetary semi-major axes and eccentricities, and moon orbital radii.
-Orbital phases are deterministic illustrations with a common orbital plane, not positions
-for the current date, measured orbital orientations or an ephemeris. Bodies are stationary;
-this view does not run an N-body simulation. Planet orientations and Saturn's ring geometry
+For Sol, the explorer uses the local NASA/JPL DE440s SPICE kernel to calculate a snapshot
+at the time it opens. The status shows the UTC time. Mercury, Venus and Earth use planet
+centres; Mars through Neptune use their planetary-system barycentres, which are close to
+but not identical to the planet centres. Positions are geometric and Sun-relative in the
+J2000 ecliptic frame, without light-time correction. Planet orbit lines are sampled over
+approximately one period around the snapshot time, not fixed elliptical predictions.
+Solar System moon positions and their orbit lines remain illustrative, not ephemerides.
+Manually edited Solar System planets also retain illustrative positions and orbits based on
+their stored values rather than being replaced with observed ephemeris data.
+The main asteroid belt is a deterministic illustrative particle cloud at 2.1–3.3 AU, not a
+catalogue of actual asteroids. The named asteroids, dwarf planet Ceres and comets use local
+JPL Horizons SPK trajectories from 1 January 2020 to 1 January 2050 (TDB), generated using the then-current orbital solutions;
+comet predictions become less reliable as solutions age. Both Voyagers use the Sun-relative
+spacecraft segments extracted without modification from NAIF's `vgr1.x2100.bsp` and
+`vgr2.x2100.bsp` (starting in 1981/1989 and ending at 1 January 2100 TDB); they are approximate trajectories, not live telemetry.
+Positions are geometric snapshots in the same frame as the planets. Reopen the explorer to
+refresh them. If an object's trajectory does not cover the date, it is omitted and named in
+the status. Other systems have none of these Solar System objects.
+If the kernel is missing or its coverage is insufficient, the status reports the error and
+the view falls back to illustrative positions.
+
+Other systems use stored planetary semi-major axes and eccentricities, and moon orbital radii.
+Their orbital phases are deterministic illustrations in a common plane, not current positions.
+All bodies remain stationary after opening; this view does not run an N-body simulation.
+Shared focused views follow their selected body when reopened at a later time.
+Planet orientations and Saturn's ring geometry
 are illustrative, not measured orientations. Counted minor moons without individual orbital data are
 reported but not invented as additional bodies. Exoplanet moons remain simulated even
 when their host planets are confirmed. Missing or invalid required system data produces

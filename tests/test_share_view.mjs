@@ -41,6 +41,8 @@ for (const overrides of [
     position: [1, 0, 0], target: [0, 0, 0] } },
   { system: { name: 'Sol', body: 'Earth', focus: 'Earth', scale: 'true',
     position: [1, 0, 0], target: [0, 0, 0] } },
+  { system: { name: 'Sol', body: 'Earth', focus: null, focusPosition: [0, 0, 0], scale: 'true',
+    position: [1, 0, 0], target: [0, 0, 0], dataset: 'test' } },
 ]) assert.throws(() => validateSharedView({ ...state, ...overrides }));
 assert.throws(() => sharedViewFromHash('#view=%7Bbad'));
 assert.throws(() => sharedViewFromHash('#view=' + 'x'.repeat(100001)));
@@ -49,7 +51,7 @@ for (const extra of [
   { motion: { years: -5000, partial: true } },
   { observer: { name: 'Sol', direction: [0, 0, -1], magnitude: 6.5, fov: 40 } },
   { system: { name: 'Sol', body: 'Moon', focus: 'Moon', scale: 'true',
-    position: [1, 0, 0], target: [0, 0, 0], dataset: 'test' } },
+    position: [1, 0, 0], target: [0, 0, 0], focusPosition: [0.9, 0, 0], dataset: 'test' } },
 ]) {
   const view = { ...state, ...extra };
   assert.deepEqual(sharedViewFromHash(new URL(sharedViewUrl('https://example.test/', view)).hash),
