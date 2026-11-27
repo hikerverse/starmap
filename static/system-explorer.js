@@ -7,6 +7,12 @@ const TYPE_NAMES = {
   neptune: 'Ice giant', gas_giant: 'Gas giant', icy: 'Icy moon', rocky: 'Rocky moon',
 };
 
+const SOL_TEXTURES = {
+  Mercury: '2k_mercury.jpg', Venus: '2k_venus_atmosphere.jpg', Earth: '2k_earth_daymap.jpg',
+  Mars: '2k_mars.jpg', Jupiter: '2k_jupiter.jpg', Saturn: '2k_saturn.jpg',
+  Uranus: '2k_uranus.jpg', Neptune: '2k_neptune.jpg',
+};
+
 function appearance(body, system) {
   if (body.kind === 'star') {
     const t = system.star.teff;
@@ -34,6 +40,7 @@ function material(body, system) {
   return new THREE.ShaderMaterial({
     uniforms: { colour: { value: new THREE.Color(style.colour) }, surface: { value: style.surface },
       earth: { value: system.name === 'Sol' && body.name === 'Earth' ? 1 : 0 },
+      map: { value: null }, hasMap: { value: false },
       starPosition: { value: new THREE.Vector3() } },
     vertexShader: `
       varying vec3 vNormal; varying vec3 vWorld; varying vec2 vUv;
@@ -45,6 +52,7 @@ function material(body, system) {
       }`,
     fragmentShader: `
       uniform vec3 colour; uniform float surface; uniform float earth; uniform vec3 starPosition;
+      uniform sampler2D map; uniform bool hasMap;
       varying vec3 vNormal; varying vec3 vWorld; varying vec2 vUv;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float noise(vec2 p) {
@@ -65,6 +73,7 @@ function material(body, system) {
           c=mix(c,vec3(0.9),smoothstep(1.3,1.6,n));
           c=mix(c,vec3(0.87,0.93,0.98),smoothstep(0.38,0.49,abs(vUv.y-0.5)));
         }
+        if(hasMap) c=texture2D(map,vUv).rgb;
         float light=0.22+0.78*max(0.0,dot(normalize(vNormal),normalize(starPosition-vWorld)));
         if(surface>2.5) light=1.0;
         gl_FragColor=vec4(c*light,1.0);
@@ -83,16 +92,21 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
   const viewDistance = root.querySelector('#system-view-distance');
   const scale = root.querySelector('#system-scale');
   let renderer, camera, controls, scene, bodies = [], meshes = [], labels = [], system;
+  let textures = [], sceneVersion = 0;
   let selected = 0, focused = -1, frame = null, active = false, pointerDown;
   const raycaster = new THREE.Raycaster();
   const sphere = new THREE.SphereGeometry(1, 40, 24);
   const cameraDirection = new THREE.Vector3(1, 0.85, 1).normalize();
 
   function clearScene() {
+    sceneVersion++;
     if (scene) scene.traverse(object => {
       if (object.geometry && object.geometry !== sphere) object.geometry.dispose();
       if (object.material) object.material.dispose();
     });
+    for (const texture of textures) texture.dispose();
+    textures = [];
+    scene = null;
     meshes = []; labels = []; bodies = [];
     list.replaceChildren(); labelHost.replaceChildren();
   }
@@ -298,8 +312,37 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
       scene = new THREE.Scene();
       scene.background = new THREE.Color('#030611');
       scale.value = 'enlarged';
+      const version = sceneVersion;
+      const loader = new THREE.TextureLoader();
+      const failedTextures = [];
+      const loadTexture = (filename, apply) => {
+        const url = new URL(`./textures/solar-system/${filename}`, import.meta.url).href;
+        const texture = loader.load(url, loaded => {
+          if (version === sceneVersion) apply(loaded);
+        }, undefined, () => {
+          if (version !== sceneVersion) return;
+          console.error(`Could not load Solar System texture: ${url}`);
+          failedTextures.push(filename);
+          status.textContent = `${statusText} Could not load textures: ${failedTextures.join(', ')}; `
+            + 'using representative surfaces instead.';
+        });
+        texture.colorSpace = THREE.SRGBColorSpace;
+        textures.push(texture);
+      };
+      const statusText = `${system.flags & 64 ? 'Manually edited dataset' : system.confirmed
+        ? system.name === 'Sol' ? 'Observed Solar System' : 'Confirmed planets' : `Simulated system (seed ${system.seed})`}. `
+        + 'Static illustrative orbital phases and common orbital plane, not an ephemeris. '
+        + (system.name === 'Sol' ? 'Planet maps: Solar System Scope (CC BY 4.0). '
+          : 'Surface patterns are representative, not measured images. ')
+        + 'Moon surfaces are representative; exoplanet moons are simulated.';
       for (const [index, body] of bodies.entries()) {
         const mesh = new THREE.Mesh(sphere, material(body, system));
+        if (system.name === 'Sol' && body.kind === 'planet' && Object.hasOwn(SOL_TEXTURES, body.name)) {
+          loadTexture(SOL_TEXTURES[body.name], texture => {
+            mesh.material.uniforms.map.value = texture;
+            mesh.material.uniforms.hasMap.value = true;
+          });
+        }
         mesh.position.fromArray(body.position);
         mesh.scale.setScalar(body.radius);
         meshes.push(mesh);
@@ -313,8 +356,19 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
           scene.add(line);
         }
         if (system.name === 'Sol' && body.name === 'Saturn') {
-          const ring = new THREE.Mesh(new THREE.RingGeometry(1.4, 2.3, 80),
+          const geometry = new THREE.RingGeometry(1.4, 2.3, 80);
+          const uv = geometry.attributes.uv;
+          for (let i = 0; i < uv.count; i++) {
+            uv.setXY(i, i <= geometry.parameters.thetaSegments ? 0 : 1, 0.5);
+          }
+          const ring = new THREE.Mesh(geometry,
             new THREE.MeshBasicMaterial({ color: '#b6a88a', side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
+          loadTexture('2k_saturn_ring_alpha.png', texture => {
+            ring.material.map = texture;
+            ring.material.color.set('#ffffff');
+            ring.material.opacity = 1;
+            ring.material.needsUpdate = true;
+          });
           ring.rotation.x = Math.PI / 2.7;
           mesh.add(ring);
         }
@@ -331,10 +385,7 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
         labelHost.append(label);
         labels.push(label);
       }
-      status.textContent = `${system.flags & 64 ? 'Manually edited dataset' : system.confirmed
-        ? system.name === 'Sol' ? 'Observed Solar System' : 'Confirmed planets' : `Simulated system (seed ${system.seed})`}. `
-        + 'Static illustrative orbital phases and common orbital plane, not an ephemeris. '
-        + 'Surface patterns are representative, not measured images. Exoplanet moons are simulated.';
+      status.textContent = statusText;
       for (const id of ['focus-system-body', 'fit-system', 'system-information', 'system-scale']) {
         root.querySelector(`#${id}`).disabled = false;
       }

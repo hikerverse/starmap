@@ -60,6 +60,7 @@ the browser can rotate them into galactic coordinates without changing the under
 | [Gaia DR3](https://www.cosmos.esa.int/web/gaia/dr3) | [HYG enrichment](#enriching-the-star-database-with-gaia-dr3), [additional stars](#adding-gaia-dr3-stars), [estimated spectral classes](#estimating-gaia-spectral-classes) | Identifier/position cross-matching, quality and brightness cuts, inverse-parallax distances, epoch propagation to J2000 and temperature-based classification. This is a selected sample, not all Gaia stars. |
 | SIMBAD / ATNF and published compact-object measurements | [Neutron stars](#neutron-star-database) and [black holes](#black-hole-database) | Curated positions, distances and available masses; uncertainties and disputed cases are documented below. |
 | Curated nebulae; González-Santamaría et al. (2021); Zucker et al. (2020); Konietzka et al. (2024) | [Nebula overlays](#nebulae) | Literature/Gaia distances, angular sizes, planetary morphology, molecular-cloud sightlines and the published Radcliffe Wave best-fit centerline; glows are procedural, not observed images or reconstructed gas volumes. |
+| [Solar System Scope / INOVE](https://www.solarsystemscope.com/textures/) | Solar System planet and Saturn ring textures | Unmodified 2K maps, based on NASA imagery with adjusted colours and some fictional terrain. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). |
 | [Reid et al. (2019)](https://arxiv.org/html/1910.03357v1#A2.T2) | Milky Way spiral-arm backdrop | Parallax-based arm fits anchor illustrative broadened/extended arms. Decorative stars, gas, dust and the home-galaxy symbol do not add observed catalogue objects. |
 | Curated NED/SIMBAD/literature galaxies | [Extragalactic objects](#extragalactic-objects): 52 galaxies, groups and clusters | Per-object published distances take precedence when matching additional survey detections. |
 | [OpenNGC](https://github.com/mattiaverga/OpenNGC) | [Extragalactic expansion](#extragalactic-objects): 9,087 additions | NGC/IC objects with known redshifts in the selected range, deduplicated against curated entries; approximate heliocentric Hubble-flow distances. Adapted records retain CC BY-SA 4.0. |
@@ -884,9 +885,14 @@ the map camera and rotation centre for your return.
   close the explorer.
 
 The star's temperature controls its representative colour, and its stored radius reflects
-its stellar category. Procedural surface patterns distinguish rocky terrestrial planets,
-super-Earths, banded gas giants and smoother blue ice giants/sub-Neptunes. The Solar System
-has illustrative Earth oceans/land/clouds, recognisable planet colours and Saturn's rings.
+its stellar category. Sol's eight planets and Saturn's rings use locally served 2K maps by
+[Solar System Scope / INOVE](https://www.solarsystemscope.com/textures/),
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the files are
+unmodified. Venus uses its atmosphere and Earth uses the day map. The source notes that colours
+are enhanced and unmapped areas include fictional terrain. If a map cannot load, the explorer
+reports the failure and uses its procedural appearance instead. Other systems use procedural
+surface patterns to distinguish rocky terrestrial planets, super-Earths, banded gas giants
+and smoother blue ice giants/sub-Neptunes.
 Moon surfaces are representative rock/ice; outside the Solar System the ice-like appearance
 is inferred from the host planet's position relative to the model snow line, not observed
 moon composition.
@@ -894,8 +900,8 @@ moon composition.
 Positions use stored planetary semi-major axes and eccentricities, and moon orbital radii.
 Orbital phases are deterministic illustrations with a common orbital plane, not positions
 for the current date, measured orbital orientations or an ephemeris. Bodies are stationary;
-this view does not run an N-body simulation. Surface maps and rings are illustrative,
-not reconstructed observations. Counted minor moons without individual orbital data are
+this view does not run an N-body simulation. Planet orientations and Saturn's ring geometry
+are illustrative, not measured orientations. Counted minor moons without individual orbital data are
 reported but not invented as additional bodies. Exoplanet moons remain simulated even
 when their host planets are confirmed. Missing or invalid required system data produces
 an explicit loading error rather than invented orbital or size values.
