@@ -9,6 +9,8 @@ import threading
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
+from xml.etree import ElementTree
 
 from flask import Flask, Response, abort, render_template, request
 from spiceypy.utils.exceptions import SpiceyError
@@ -54,6 +56,24 @@ OPTIONAL_FIELDS = {"abs_mag": (int, float), "type": str, "constellation": str, "
 HEX_COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 app = Flask(__name__)
+
+
+def public_url(value: str) -> str:
+    parts = urlsplit(value)
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise ValueError("STAREXPLORER_PUBLIC_URL must be an absolute site origin") from exc
+    if (any(char.isspace() or ord(char) < 32 or char in '<>"\\?#' for char in value)
+            or parts.scheme not in {"http", "https"} or not parts.hostname
+            or parts.username is not None or parts.password is not None
+            or parts.path not in {"", "/"} or parts.query or parts.fragment
+            or (port is not None and not 1 <= port <= 65535)):
+        raise ValueError("STAREXPLORER_PUBLIC_URL must be an absolute site origin")
+    return value.rstrip("/")
+
+
+PUBLIC_URL = public_url(os.environ.get("STAREXPLORER_PUBLIC_URL", "https://galacticmap.org"))
 
 # The complete stellar catalogue is serialized and cached until the active database changes.
 _payload_cache: dict = {}
@@ -178,12 +198,36 @@ def stars_payload(path: Path = STARS_FILE, loader=load_stars, cache_key=None) ->
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    return render_template("index.html", public_url=PUBLIC_URL)
 
 
 @app.route("/about")
 def about():
-    return render_template("about.html")
+    return render_template("about.html", public_url=PUBLIC_URL)
+
+
+@app.route("/robots.txt")
+def robots():
+    return Response(f"User-agent: *\nAllow: /\nSitemap: {PUBLIC_URL}/sitemap.xml\n",
+                    mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap():
+    namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
+    root = ElementTree.Element("urlset", xmlns=namespace)
+    for path in ("/", "/about"):
+        url = ElementTree.SubElement(root, "url")
+        ElementTree.SubElement(url, "loc").text = PUBLIC_URL + path
+    return Response(ElementTree.tostring(root, encoding="utf-8", xml_declaration=True),
+                    mimetype="application/xml")
+
+
+@app.after_request
+def exclude_api_from_search(response):
+    if request.path.startswith("/api/"):
+        response.headers["X-Robots-Tag"] = "noindex"
+    return response
 
 
 def json_file_response(path: Path, loader=load_stars, cache_key=None) -> Response:

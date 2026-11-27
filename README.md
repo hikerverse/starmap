@@ -108,6 +108,27 @@ curl -I https://hikerverse.org/
 Point the domain's DNS records at this server and allow inbound ports 80 and 443.
 The configuration covers `hikerverse.org`, not `www.hikerverse.org`.
 
+## Search visibility
+
+The public canonical origin defaults to `https://galacticmap.org`. The home and about pages
+provide search descriptions, canonical and social metadata, and the home page includes
+structured data. `/robots.txt` links to `/sitemap.xml`; the sitemap lists the two public HTML
+pages. API responses carry `X-Robots-Tag: noindex` but remain accessible to the application
+and crawlers. Shared view fragments are variations of the canonical home page.
+
+For a different public site, set `STAREXPLORER_PUBLIC_URL` to its absolute origin, for example
+`https://example.com`, in the server's environment and restart it. Use the same HTTPS host in
+DNS, the reverse proxy and redirects; do not rely on the request Host header for canonical URLs.
+Prevent staging copies from being indexed separately using server-side access controls or
+`noindex` headers.
+
+After deployment, verify the live pages, `/robots.txt` and `/sitemap.xml` on the intended
+HTTPS host. Verify site ownership in [Google Search Console](https://search.google.com/search-console/)
+and [Bing Webmaster Tools](https://www.bing.com/webmasters/), submit the sitemap, and use their
+URL inspection tools. Search engines decide whether and when to index pages and display snippets
+or structured data; these changes do not guarantee rankings or rich results. A real, appropriately
+licensed share-preview image may be added when available.
+
 ## Data preparation and maintenance
 
 The following commands are for operators, not required for ordinary browsing.

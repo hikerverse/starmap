@@ -9,6 +9,12 @@ html, body {
 
 #canvas-container { position: fixed; inset: 0; }
 #canvas-container canvas { display: block; touch-action: none; }
+.javascript-required {
+  position: fixed; inset: 0; z-index: 60; overflow: auto; padding: 32px;
+  background: #070c1a; color: #dde6ff;
+}
+.javascript-required a { color: #a7d8ff; }
+.sidebar-intro { margin: 0 0 8px; color: #aebbdc; font-size: 12px; line-height: 1.4; }
 
 #loading-overlay {
   position: fixed; inset: 0; z-index: 50;

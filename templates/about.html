@@ -4,7 +4,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>About StarExplorer &amp; methods</title>
+  {% set seo_title = 'About StarExplorer | Galactic Map Data and Methods' %}
+  {% set seo_description = 'Learn how StarExplorer maps stars, exoplanets, nebulae and galaxies, including its astronomical sources, models and limitations.' %}
+  {% set seo_url = public_url ~ '/about' %}
+  {% include 'seo-head.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="about-page">
@@ -14,7 +17,7 @@
       {% if not about_embedded %}
       <a href="{{ url_for('index') }}">Open the star map</a>
       {% endif %}
-      <h1>About StarExplorer</h1>
+      <{{ 'h2' if about_embedded else 'h1' }}>About StarExplorer</{{ 'h2' if about_embedded else 'h1' }}>
       <p class="about-intro">Explore the real stellar neighbourhood, investigate plausible planetary
         populations, and build fictional worlds on an astronomical foundation.</p>
     </header>
