@@ -1,0 +1,8 @@
+{
+  "ui": {
+    "show_frame_selector": false,
+    "show_stellar_motion": false,
+    "show_subspace_disturbance": false,
+    "show_sovereignty": false
+  }
+}

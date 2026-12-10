@@ -56,7 +56,7 @@ function appearance(body, system) {
       Earth: ['#367fb0', 0], Mars: ['#bf633d', 0], Venus: ['#dbc089', 1],
       Mercury: ['#9e948b', 0], Jupiter: ['#d9b48b', 1], Saturn: ['#e2cd9c', 1],
       Uranus: ['#8ccfd7', 2], Neptune: ['#407ada', 2], Moon: ['#a8a49e', 0],
-      Io: ['#d4bd56', 0], Europa: ['#c9d5de', 0], Titan: ['#c58e3a', 1],
+      Io: ['#d4bd56', 0], Europa: ['#c9d5de', 0], Enceladus: ['#e5edf2', 0], Titan: ['#c58e3a', 1],
     };
     if (known[body.name]) return { colour: known[body.name][0], surface: known[body.name][1] };
   }
@@ -69,23 +69,25 @@ function appearance(body, system) {
 
 function material(body, system) {
   const style = appearance(body, system);
+  const isMoon = body.kind === 'moon';
   return new THREE.ShaderMaterial({
-    uniforms: { colour: { value: new THREE.Color(style.colour) }, surface: { value: style.surface },
+    uniforms: { colour: { value: new THREE.Color(style.colour) }, surface: { value: isMoon ? 0 : style.surface },
+      surfaceVariation: { value: isMoon ? 0 : 0.45 },
       earth: { value: system.name === 'Sol' && body.name === 'Earth' ? 1 : 0 },
       map: { value: null }, hasMap: { value: false },
-      starPosition: { value: new THREE.Vector3() } },
+      lightDirection: { value: new THREE.Vector3(...body.position).negate().normalize() } },
     vertexShader: `
-      varying vec3 vNormal; varying vec3 vWorld; varying vec2 vUv;
+      varying vec3 vNormal; varying vec2 vUv;
       void main() {
         vUv = uv;
         vNormal = normalize(mat3(modelMatrix) * normal);
-        vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
-        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
-      uniform vec3 colour; uniform float surface; uniform float earth; uniform vec3 starPosition;
+      uniform vec3 colour; uniform float surface; uniform float surfaceVariation; uniform float earth;
+      uniform vec3 lightDirection;
       uniform sampler2D map; uniform bool hasMap;
-      varying vec3 vNormal; varying vec3 vWorld; varying vec2 vUv;
+      varying vec3 vNormal; varying vec2 vUv;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float noise(vec2 p) {
         vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -94,7 +96,7 @@ function material(body, system) {
       }
       void main() {
         float n=noise(vUv*18.0)+0.5*noise(vUv*43.0)+0.25*noise(vUv*90.0);
-        vec3 c=colour*(0.65+0.45*n);
+        vec3 c=colour*(1.0+surfaceVariation*(n-0.875));
         if(surface>0.5 && surface<2.5) {
           float bands=sin(vUv.y*90.0+noise(vUv*14.0)*3.0);
           c=colour*(0.78+0.2*bands+0.15*n);
@@ -106,7 +108,7 @@ function material(body, system) {
           c=mix(c,vec3(0.87,0.93,0.98),smoothstep(0.38,0.49,abs(vUv.y-0.5)));
         }
         if(hasMap) c=texture2D(map,vUv).rgb;
-        float light=0.22+0.78*max(0.0,dot(normalize(vNormal),normalize(starPosition-vWorld)));
+        float light=0.22+0.78*max(0.0,dot(normalize(vNormal),lightDirection));
         if(surface>2.5) light=1.0;
         gl_FragColor=vec4(c*light,1.0);
         #include <tonemapping_fragment>
@@ -130,7 +132,7 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
   let reportModelError = () => {};
   let selected = 0, focused = -1, frame = null, active = false, pointerDown;
   const raycaster = new THREE.Raycaster();
-  const sphere = new THREE.SphereGeometry(1, 40, 24);
+  const sphere = new THREE.SphereGeometry(1, 96, 64);
   const symbol = new THREE.OctahedronGeometry(1);
   const cameraDirection = new THREE.Vector3(1, 0.85, 1).normalize();
 
@@ -238,8 +240,9 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
     const model = objectModel(body);
     if (model) loadObjectModel(model);
     controls.minDistance = body.kind === 'object' ? 0.0001 : body.radius * 1.15;
-    camera.near = body.kind === 'object' ? 0.000001
-      : Math.max(1e-12, Math.min(body.radius * 0.01, distance * 0.001));
+    camera.near = Math.max(1e-12, Math.min(distance * 0.005,
+      Math.max(distance - body.radius, 1e-12) * 0.1));
+    camera.far = distance * 200;
     camera.updateProjectionMatrix();
     controls.update();
   }
@@ -287,6 +290,17 @@ export function createSystemExplorer({ root, onClose, onInformation }) {
     camera.updateMatrixWorld();
     const height = canvasHost.clientHeight;
     const focusedBody = focused >= 0 ? bodies[focused] : null;
+    if (focusedBody) {
+      const distance = camera.position.distanceTo(controls.target);
+      const clearance = Math.max(distance - focusedBody.radius, 1e-12);
+      const near = Math.max(1e-12, Math.min(distance * 0.005, clearance * 0.1));
+      const far = Math.max(distance * 200, near * 1000);
+      if (Math.abs(camera.near - near) > near * 0.05 || Math.abs(camera.far - far) > far * 0.05) {
+        camera.near = near;
+        camera.far = far;
+        camera.updateProjectionMatrix();
+      }
+    }
     const info = focusedBody ? objectModel(focusedBody) : null;
     const focusedModel = info ? models.get(info.file) : null;
     for (const model of models.values()) model.visible = model === focusedModel;

@@ -31,6 +31,7 @@ export function createConstellations({ scene, getState, getPosition, isVisible, 
   scene.add(lines);
   let indices = [], byName = new Map(), observer = -1, lastKey = '', comparison = null;
   let figure = CONSTELLATIONS[0], records = [], starCount = 0;
+  let returnFocusOnClose = true;
 
   choice.replaceChildren(...CONSTELLATIONS.map(p => {
     const option = document.createElement('option');
@@ -39,7 +40,7 @@ export function createConstellations({ scene, getState, getPosition, isVisible, 
     return option;
   }));
   function invalidate() { lastKey = ''; }
-  function open() {
+  function open(focus = true) {
     if (observer < 0) {
       const state = getState();
       observer = state.viewFrom >= 0 ? state.viewFrom
@@ -51,13 +52,14 @@ export function createConstellations({ scene, getState, getPosition, isVisible, 
     openButton.setAttribute('aria-expanded', 'true');
     invalidate();
     update();
-    choice.focus();
+    if (focus) choice.focus();
   }
-  openButton.addEventListener('click', open);
+  openButton.addEventListener('click', () => open());
   document.getElementById('close-constellations').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
     openButton.setAttribute('aria-expanded', 'false');
-    openButton.focus();
+    if (returnFocusOnClose) openButton.focus();
+    returnFocusOnClose = true;
   });
   choice.addEventListener('change', () => {
     figure = CONSTELLATIONS.find(p => p.id === choice.value);
@@ -188,6 +190,13 @@ export function createConstellations({ scene, getState, getPosition, isVisible, 
     lines.visible = points.length > 0;
   }
   return {
+    open,
+    close() {
+      if (!dialog.open) return;
+      returnFocusOnClose = false;
+      dialog.close();
+    },
+    get isOpen() { return dialog.open; },
     initialize(stars, count) {
       records = stars;
       starCount = count;

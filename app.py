@@ -46,6 +46,7 @@ NEBULA_TYPES = {"emission", "reflection", "planetary", "snr", "dark"}
 GALAXIES_FILE = DATA_DIR / "galaxies.json"
 MOTION_FILE = DATA_DIR / "stellar-motion.sqlite"
 GALAXY_TYPES = {"spiral", "elliptical", "irregular", "dwarf", "interacting", "peculiar", "active", "cluster"}
+SETTINGS_FILE = BASE_DIR / "settings.json"
 
 REQUIRED_FIELDS = {"name": str, "x": (int, float), "y": (int, float), "z": (int, float),
                    "colour": str, "spectral_class": str}
@@ -56,6 +57,20 @@ OPTIONAL_FIELDS = {"abs_mag": (int, float), "type": str, "constellation": str, "
 HEX_COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 app = Flask(__name__)
+
+
+def load_settings(path: Path = SETTINGS_FILE) -> dict:
+    """Load and validate application UI settings."""
+    with path.open(encoding="utf-8") as f:
+        settings = json.load(f)
+    ui = settings.get("ui") if isinstance(settings, dict) else None
+    fields = ("show_frame_selector", "show_stellar_motion", "show_subspace_disturbance", "show_sovereignty")
+    if not isinstance(ui, dict) or any(type(ui.get(field)) is not bool for field in fields):
+        raise ValueError(f"{path.name} must define boolean UI settings: {', '.join(fields)}")
+    return ui
+
+
+UI_SETTINGS = load_settings()
 
 
 def public_url(value: str) -> str:
@@ -198,7 +213,7 @@ def stars_payload(path: Path = STARS_FILE, loader=load_stars, cache_key=None) ->
 
 @app.route("/")
 def index():
-    return render_template("index.html", public_url=PUBLIC_URL)
+    return render_template("index.html", public_url=PUBLIC_URL, ui_settings=UI_SETTINGS)
 
 
 @app.route("/about")

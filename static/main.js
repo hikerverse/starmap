@@ -1159,18 +1159,19 @@ const searchEl = document.getElementById('star-search');
 const starPanel = document.getElementById('star-panel');
 const starPanelTitle = document.getElementById('star-panel-title');
 const starListButton = document.getElementById('open-star-list');
+const starListButtonLabel = starListButton.querySelector('span');
 let starPanelDrag = null;
 
 function updateScaleControls() {
   const subject = galaxyScale ? 'galaxies' : 'stars';
   const title = galaxyScale ? 'Galaxy list' : 'Star list';
   starPanelTitle.textContent = title;
-  starListButton.textContent = title;
+  starListButtonLabel.textContent = title;
   starListButton.title = `Show or hide the ${galaxyScale ? 'galaxy' : 'star'} search and list`;
+  starListButton.setAttribute('aria-label', starListButton.title);
   document.getElementById('close-star-panel').setAttribute('aria-label', `Close ${title.toLowerCase()}`);
   searchEl.placeholder = `Search ${subject}...`;
   searchEl.setAttribute('aria-label', `Search ${subject}`);
-  document.getElementById('view-from-panel').hidden = galaxyScale;
   document.getElementById('view-from-selected').hidden = galaxyScale || selected < 0 || kind[selected] !== 0;
 }
 
@@ -1668,13 +1669,15 @@ function aimViewFromAt(i) {
 
 function setViewFromStar(i) {
   if (kind[i] !== 0) return;
-  if (viewFromIndex < 0) {
+  const enteringView = viewFromIndex < 0;
+  if (enteringView) {
     viewFromState = {
       camera: camera.position.clone(),
       target: controls.target.clone(),
       fov: camera.fov,
       centre,
       controlsEnabled: controls.enabled,
+      constellationsOpen: constellations.isOpen,
     };
   }
   animation = null;
@@ -1700,6 +1703,10 @@ function setViewFromStar(i) {
   document.getElementById('view-from-name').textContent = records[i].name;
   viewFromSearch.value = records[i].name;
   viewFromOptions.hidden = false;
+  document.getElementById('standard-controls').hidden = true;
+  document.getElementById('view-from-panel').hidden = false;
+  document.body.classList.add('view-from-active');
+  if (enteringView && compactLayout.matches) setControlsOpen(true);
   viewTowardSearch.value = '';
   document.getElementById('view-from-direction').textContent = 'Looking in the current direction.';
   document.getElementById('orientation-widget').style.display = 'none';
@@ -1710,6 +1717,7 @@ function setViewFromStar(i) {
   selectionRing.visible = false;
   updateCentreInfo();
   updateCameraInfo();
+  if (enteringView) constellations.open(false);
   labelsDirty = true;
 }
 
@@ -1727,8 +1735,13 @@ function exitViewFrom() {
   camera.fov = viewFromState.fov;
   camera.updateProjectionMatrix();
   centre = viewFromState.centre;
+  const constellationsWereOpen = viewFromState.constellationsOpen;
   viewFromState = null;
   viewFromOptions.hidden = true;
+  document.getElementById('standard-controls').hidden = false;
+  document.getElementById('view-from-panel').hidden = true;
+  document.body.classList.remove('view-from-active');
+  if (!constellationsWereOpen) constellations.close();
   document.getElementById('view-from-name').textContent = '';
   viewTowardSearch.value = '';
   viewTowardResults.replaceChildren();
@@ -3084,7 +3097,7 @@ function restorePrefs(prefs) {
     }
     const modeOption = [...document.getElementById('colour-mode').options].find((o) => o.value === prefs.colourMode);
     if (prefs.colourMode === 'planets') pendingColourMode = 'planets';
-    else if (modeOption && !modeOption.disabled) {
+    else if (modeOption && !modeOption.disabled && !modeOption.hidden) {
       colourMode = prefs.colourMode;
       document.getElementById('colour-mode').value = colourMode;
     }

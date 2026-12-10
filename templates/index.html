@@ -47,20 +47,46 @@
   <nav id="top-menu" aria-label="Application menu">
     <button id="toggle-controls" type="button" aria-expanded="false" aria-controls="sidebar">Controls</button>
     <button id="share-view" type="button" disabled>Share view</button>
+    <div id="top-actions" role="group" aria-label="View actions">
+      <button id="open-star-list" class="top-action" type="button" aria-pressed="false" aria-controls="star-panel" title="Show or hide the star search and list">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path d="M5 4h9M5 8h9M5 12h9M2.5 4h.01M2.5 8h.01M2.5 12h.01"/>
+        </svg>
+        <span>Star list</span>
+      </button>
+      <button id="reset-view" class="top-action" type="button" aria-label="Reset view" title="Centre on Sol">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path d="M3 7a5 5 0 1 1 0 3M3 2v5h5"/>
+        </svg>
+        <span>Reset view</span>
+      </button>
+      <button id="show-all" class="top-action" type="button" aria-label="Show all"
+        title="Fit stars locally, or all galaxies at extragalactic scales">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4"/>
+        </svg>
+        <span>Show all</span>
+      </button>
+      <button id="clear-saved-data" class="top-action top-action-clear" type="button"
+        aria-label="Clear saved data"
+        title="Forget saved shapes, filters, view, panels and toggles in this browser and reload with defaults">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path d="M3 4h10M6 4V2h4v2m2 0-.7 10H4.7L4 4m2.5 2v5m3-5v5"/>
+        </svg>
+        <span>Clear data</span>
+      </button>
+    </div>
     <details id="view-menu">
       <summary>View</summary>
       <div class="menu-commands">
-        <button id="open-star-list" aria-pressed="false" aria-controls="star-panel" title="Show or hide the star search and list">Star list</button>
         <button id="open-special-objects" type="button" aria-controls="special-objects-dialog" aria-expanded="false">Special objects...</button>
         <button id="open-filters" disabled>Filters...</button>
-        <button id="open-motion" type="button" disabled aria-controls="motion-dialog" aria-expanded="false">Stellar motion...</button>
+        <button id="open-motion" type="button" disabled aria-controls="motion-dialog" aria-expanded="false"
+          {% if not ui_settings.show_stellar_motion %}hidden{% endif %}>Stellar motion...</button>
         <button id="open-constellations" type="button" disabled aria-controls="constellation-dialog" aria-expanded="false">Constellations from another star...</button>
-        <button id="open-subspace" type="button" aria-controls="subspace-dialog" aria-expanded="false">Subspace disturbance...</button>
+        <button id="open-subspace" type="button" aria-controls="subspace-dialog" aria-expanded="false"
+          {% if not ui_settings.show_subspace_disturbance %}hidden{% endif %}>Subspace disturbance...</button>
         <button id="open-shapes" type="button" aria-controls="shape-dialog" aria-expanded="false">Primitive shapes...</button>
-        <button id="reset-view" title="Centre on Sol">Reset view</button>
-        <button id="show-all" title="Fit stars locally, or all galaxies at extragalactic scales">Show all</button>
-        <hr>
-        <button id="clear-saved-data" title="Forget saved shapes, filters, view, panels and toggles in this browser and reload with defaults">Clear saved data...</button>
       </div>
     </details>
     <details id="catalogue-menu">
@@ -282,6 +308,7 @@
   </dialog>
 
   <div id="sidebar" class="panel">
+    <div id="standard-controls">
     <div class="sidebar-heading">
       <h1>StarExplorer</h1>
       <button id="close-controls" type="button" aria-label="Close display controls">Close</button>
@@ -289,7 +316,7 @@
     <p class="sidebar-intro">Interactive 3D map of stars, planetary systems, nebulae and galaxies.</p>
     <div id="star-count"></div>
     <div class="toolbar">
-      <label class="frame-row" title="Galactic: X towards the Galactic Centre, Y towards l = 90&deg;, Z towards the North Galactic Pole (right-handed). Equatorial: J2000, X towards RA 0h, Z towards the North Celestial Pole.">
+      <label id="frame-select-row" class="frame-row" {% if not ui_settings.show_frame_selector %}hidden{% endif %} title="Galactic: X towards the Galactic Centre, Y towards l = 90&deg;, Z towards the North Galactic Pole (right-handed). Equatorial: J2000, X towards RA 0h, Z towards the North Celestial Pole.">
         Frame <select id="frame-select">
           <option value="galactic" selected>Galactic</option>
           <option value="equatorial">Equatorial (J2000)</option>
@@ -298,7 +325,8 @@
       <label class="frame-row" title="Colour stars by their spectral colour, by the sovereignty they belong to (data/sovereignties.json), or by their planetary system">
         Colour by <select id="colour-mode">
           <option value="spectral" selected>Star colour</option>
-          <option value="sovereignty">Sovereignty</option>
+          <option id="sovereignty-option" value="sovereignty"
+            {% if not ui_settings.show_sovereignty %}hidden{% endif %}>Sovereignty</option>
           <option value="planets" disabled>Planets (loading&hellip;)</option>
         </select>
       </label>
@@ -326,6 +354,37 @@
       </label>
       <div id="distance-status"></div>
     </div>
+    </div>
+    <section id="view-from-panel" class="view-from-controls" aria-labelledby="view-from-title" hidden>
+      <div class="view-from-heading">
+        <h2 id="view-from-title">View from</h2>
+        <span id="view-from-name" aria-live="polite"></span>
+      </div>
+      <label for="view-from-search">Choose an observer star</label>
+      <input id="view-from-search" type="search" placeholder="Search visible stars..." autocomplete="off">
+      <ul id="view-from-results" class="view-from-results" aria-label="Visible observer stars"></ul>
+      <div id="view-from-options" hidden>
+        <label for="view-toward-search">Point camera at</label>
+        <input id="view-toward-search" type="search" placeholder="Search visible stars..." autocomplete="off">
+        <ul id="view-toward-results" class="view-from-results" aria-label="Visible target stars"></ul>
+        <small id="view-from-direction" aria-live="polite">Looking in the current direction.</small>
+        <label for="view-from-preset">Viewing conditions</label>
+        <select id="view-from-preset">
+          <option value="3">Bright night sky (mag 3)</option>
+          <option value="6.5" selected>Very dark night sky (mag 6.5)</option>
+          <option value="9">Binoculars (mag 9)</option>
+          <option value="12">Small telescope (mag 12)</option>
+          <option value="custom">Custom</option>
+        </select>
+        <label for="view-from-magnitude">Limiting magnitude
+          <output id="view-from-magnitude-value" for="view-from-magnitude">6.5</output>
+        </label>
+        <input id="view-from-magnitude" type="range" min="-2" max="15" step="0.1" value="6.5">
+        <p id="view-from-count" role="status" aria-live="polite"></p>
+        <small>Approximate: catalogue coverage is incomplete; instrument limits are illustrative.</small>
+        <button id="close-view-from" type="button">Exit viewpoint</button>
+      </div>
+    </section>
   </div>
 
   <section id="star-panel" class="panel hidden" aria-labelledby="star-panel-title">
@@ -356,36 +415,6 @@
     <h2 id="d-name"></h2>
     <button id="focus-selected" type="button">Centre on object</button>
     <button id="view-from-selected" type="button" hidden>View from</button>
-    <section id="view-from-panel" class="view-from-controls" aria-labelledby="view-from-title">
-      <div class="view-from-heading">
-        <h3 id="view-from-title">View from</h3>
-        <span id="view-from-name" aria-live="polite"></span>
-      </div>
-      <label for="view-from-search">Choose an observer star</label>
-      <input id="view-from-search" type="search" placeholder="Search visible stars..." autocomplete="off">
-      <ul id="view-from-results" class="view-from-results" aria-label="Visible observer stars"></ul>
-      <div id="view-from-options" hidden>
-        <label for="view-toward-search">Point camera at</label>
-        <input id="view-toward-search" type="search" placeholder="Search visible stars..." autocomplete="off">
-        <ul id="view-toward-results" class="view-from-results" aria-label="Visible target stars"></ul>
-        <small id="view-from-direction" aria-live="polite">Looking in the current direction.</small>
-        <label for="view-from-preset">Viewing conditions</label>
-        <select id="view-from-preset">
-          <option value="3">Bright night sky (mag 3)</option>
-          <option value="6.5" selected>Very dark night sky (mag 6.5)</option>
-          <option value="9">Binoculars (mag 9)</option>
-          <option value="12">Small telescope (mag 12)</option>
-          <option value="custom">Custom</option>
-        </select>
-        <label for="view-from-magnitude">Limiting magnitude
-          <output id="view-from-magnitude-value" for="view-from-magnitude">6.5</output>
-        </label>
-        <input id="view-from-magnitude" type="range" min="-2" max="15" step="0.1" value="6.5">
-        <p id="view-from-count" role="status" aria-live="polite"></p>
-        <small>Approximate: catalogue coverage is incomplete; instrument limits are illustrative.</small>
-        <button id="close-view-from" type="button">Exit viewpoint</button>
-      </div>
-    </section>
     <p id="subspace-selected" hidden></p>
     <table>
       <tr><th id="h-class">Spectral class</th><td id="d-class"></td></tr>
@@ -535,8 +564,8 @@
             <div class="guide-card"><b>2 &middot; Pick a star</b><span>Click any star to read its details; double-click to fly to it.</span></div>
             <div class="guide-card"><b>3 &middot; Narrow it down</b><span>Use the sidebar toggles or <em>View &rarr; Filters&hellip;</em> to show only what matters.</span></div>
           </div>
-          <p>Commands live in the <b>View</b> menu at the top: <em>Star list</em>, <em>Filters&hellip;</em>, <em>Reset view</em>,
-            <em>Show all</em> and <em>Clear saved data&hellip;</em> This guide is always under <b>Help</b>, or press <kbd>?</kbd>.</p>
+          <p>The top bar has <em>Star list</em>, <em>Reset view</em>, <em>Show all</em> and <em>Clear saved data</em>.
+            More commands live in the <b>View</b> menu. This guide is always under <b>Help</b>, or press <kbd>?</kbd>.</p>
           <p class="guide-tip"><b>Tip:</b> this guide can stay open while you explore. Drag its header to move it, drag the bottom-right corner
             to resize it, and double-click the header to put it back in the middle.</p>
         </section>
@@ -600,7 +629,7 @@
 
         <section id="guide-list">
           <h3><span class="guide-icon">&#8981;</span> Star list</h3>
-          <p>Open <em>View &rarr; Star list</em> for a floating panel listing the stars nearest the centre. Type in the search box to
+          <p>Use the <em>Star list</em> button in the top bar for a floating panel listing the stars nearest the centre. Type in the search box to
             find a star by name; click a result to select it, double-click to fly to it.</p>
           <p>Drag the panel by its title to move it. <kbd>Esc</kbd> clears the search first, then closes the panel.</p>
           <p>Open <em>View &rarr; Special objects&hellip;</em> to show or hide the Radcliffe Wave individually,
@@ -665,7 +694,8 @@
             Select a star for provenance and available errors. The model is straight-line extrapolation,
             not an exact ephemeris; uncertainty grows with time. Disable it to restore catalogue positions.</p>
           <p>Select a star to open its details panel, then use <b>View from</b> there to place the camera at its catalogue
-            position. The panel also lets you search for a different visible observer star. While viewing from a star,
+            position. The left controls switch to the viewpoint controls and the constellation comparison opens on the right.
+            The viewpoint controls let you search for a different visible observer star. While viewing from a star,
             search for another visible star under <b>Point camera at</b> to aim toward it. Drag to look around and
             scroll to zoom. Use the limiting-magnitude slider or choose a rough viewing preset.
             The selected star itself is omitted because the viewpoint is at its location. Choose <b>Exit</b> to return

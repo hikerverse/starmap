@@ -160,17 +160,19 @@ star-catalogue download. Estimates use the existing stellar model only when the 
 absolute-magnitude data is present. Derived values are not equivalent to direct measurements.
 
 Select a star to open its details panel, then use **View from** there to place the camera at that
-star and explore the surrounding sky. The details panel also lets you search for a different visible
+star and explore the surrounding sky. Viewpoint controls replace the standard left controls, and
+the constellation comparison opens on the right. The viewpoint controls let you search for a different visible
 observer star. While viewing from a star, search for another visible star under **Point camera at**
 to aim toward it. Drag to look around, scroll to zoom, and adjust the limiting apparent magnitude or
 choose an illustrative dark-sky, binocular or small-telescope preset. The observer star is omitted
 from the view. This is only an approximation: the catalogue is incomplete, some magnitudes and
 distances are estimated, and equipment presets do not simulate optics, sky brightness or dark
 adaptation. Choose **Exit viewpoint** to restore the previous map view.
+On compact screens, use **Controls** to show or hide the viewpoint controls over the comparison.
 
-Open **View → Star list** to show a floating, draggable panel listing the 25 stars nearest the rotation
+Use the **Star list** button in the top bar to show a floating, draggable panel listing the 25 stars nearest the rotation
 centre; type in its search box to find stars by name. Click an entry to select it, double-click to fly to
-it. Drag the panel by its title; close it with **×**, the menu item again, or Escape (the first Escape
+it. Drag the panel by its title; close it with **×**, the top-bar button again, or Escape (the first Escape
 clears a search). The list is only recomputed while the panel is open.
 
 Open **View → Special objects...** for a draggable window with the Radcliffe Wave.
@@ -340,7 +342,7 @@ sovereignty and planet legend toggles, the quick distance filter, the camera and
 and whether the star list is open and where. Changes are saved automatically (debounced) and restored
 on the next visit. Filters and the Planets colour mode wait for the active dataset before they are
 reapplied. Stars and sovereignties are stored by name, and anything invalid or no longer present is
-ignored rather than blocking start-up. **View → Clear saved data...** forgets everything and reloads
+ignored rather than blocking start-up. **Clear data** in the top bar forgets everything and reloads
 with the defaults. Nothing is sent to the server, and if browser storage is disabled the app simply
 starts with defaults each time.
 
@@ -380,7 +382,7 @@ Remove the `#view=...` fragment and reload to stop reapplying a shared snapshot.
 ### Advanced filters
 
 Open **View → Filters...** in the top menu to build a set of conditions. The builder is hidden until
-opened; **Reset view** and **Show all** are also in the View menu.
+opened. **Reset view**, **Show all** and **Clear data** are available as top-bar buttons.
 
 - **ALL (AND)** requires every condition to match. For example, within 10 pc of Star X AND within 15 pc
   of Star Y shows the overlap of the two spheres.
@@ -510,7 +512,7 @@ returns to Sol's immediate neighbourhood.
 At galaxy scale, **Star list** becomes **Galaxy list** and search finds visible galaxies
 by name or catalogue ID. **View from**, observer selection and its viewing-condition controls
 are hidden: distant galaxies have no internal star catalogue for a meaningful observer sky.
-Returning to local scale restores the star search labels and viewpoint controls.
+Returning to local scale restores the star search labels and **View from** button.
 At this scale, individual stars, neutron stars, black holes and nebulae are hidden from rendering,
 labels, picking and search. Zooming back in restores them according to their existing display toggles.
 **Show all**

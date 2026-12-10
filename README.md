@@ -19,6 +19,10 @@ py -3.13 -m venv .venv
 $env:PORT=5057; .\.venv\Scripts\python app.py   # use another port if 5001 is busy
 ```
 
+The root `settings.json` controls optional UI entries. The frame selector, stellar-motion and
+subspace-disturbance commands, and Sovereignty colour mode are hidden by default; set their
+`show_*` values to `true` and restart the app to show them.
+
 Three.js 0.160.0, OrbitControls and GLTFLoader are served locally from `static/vendor/three`;
 the included license is in that directory. The browser does not fetch Three.js from a CDN.
 Sol's current positions use SpiceyPy and the locally bundled NASA/JPL `data/spice/de440s.bsp`

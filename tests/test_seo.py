@@ -66,6 +66,38 @@ class SearchMetadataTests(unittest.TestCase):
             self.assertNotIn("X-Robots-Tag", response.headers)
             response.close()
 
+    def test_optional_controls_follow_ui_settings(self):
+        parser = HeadParser()
+        parser.feed(self.client.get("/").get_data(as_text=True))
+        tags = {attrs.get("id"): attrs for _, attrs in parser.tags if attrs.get("id")}
+        self.assertIn("hidden", tags["frame-select-row"])
+        self.assertIn("hidden", tags["open-motion"])
+        self.assertIn("hidden", tags["open-subspace"])
+        self.assertIn("hidden", tags["sovereignty-option"])
+
+        with patch.object(app, "UI_SETTINGS", {
+            "show_frame_selector": True,
+            "show_stellar_motion": True,
+            "show_subspace_disturbance": True,
+            "show_sovereignty": True,
+        }):
+            parser = HeadParser()
+            parser.feed(self.client.get("/").get_data(as_text=True))
+        tags = {attrs.get("id"): attrs for _, attrs in parser.tags if attrs.get("id")}
+        self.assertNotIn("hidden", tags["frame-select-row"])
+        self.assertNotIn("hidden", tags["open-motion"])
+        self.assertNotIn("hidden", tags["open-subspace"])
+        self.assertNotIn("hidden", tags["sovereignty-option"])
+
+    def test_top_bar_actions_include_star_list(self):
+        html = self.client.get("/").get_data(as_text=True)
+        top_menu = html.split('<nav id="top-menu"', 1)[1].split("</nav>", 1)[0]
+        actions, view_menu = top_menu.split('<details id="view-menu"', 1)
+        for action in ('open-star-list', 'reset-view', 'show-all', 'clear-saved-data'):
+            with self.subTest(action=action):
+                self.assertIn(f'id="{action}"', actions)
+                self.assertNotIn(f'id="{action}"', view_menu)
+
     def test_site_origin_validation(self):
         self.assertEqual(app.public_url("https://example.com/"), "https://example.com")
         for invalid in ("", "example.com", "https://example.com/path", "https://example.com/?q=1",
